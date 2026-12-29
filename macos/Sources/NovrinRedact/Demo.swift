@@ -130,7 +130,7 @@ enum Papers {
                 if scene == "photo" { m.edit("") { $0.style = Style(isWhite: true, label: "removed") } }
                 if scene == "result" { m.edit("") { $0.style.label = "removed" }; m.mode = .result }
                 if scene == "save" { m.sheet = .save }
-                if scene == "done" { m.delete(m.marks[1].id); m.choosePlace = { _ in URL(fileURLWithPath: Demo.root + "/Treatment plan redacted.pdf") }; await m.save() }
+                if scene == "done" { if let second = m.marks.dropFirst().first { m.delete(second.id) }; m.choosePlace = { _ in URL(fileURLWithPath: Demo.root + "/Treatment plan redacted.pdf") }; await m.save() }
             case "problem": m.say("Not saved", "The disk is full."); m.stopReading()
             default: break
             }
