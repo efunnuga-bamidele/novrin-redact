@@ -57,6 +57,15 @@ import Testing
         #expect(await verdict(try file(r, words: [Piece("xyz", CGRect(x: 0.3, y: 0.21, width: 0.1, height: 0.03), line: 0)]), [finished(r, b)]).contains("xyz"))
         #expect(await verdict(try file(r, words: [Piece("Ambervale", CGRect(x: 0.3, y: 0.7, width: 0.1, height: 0.03), line: 0)]), [finished(r, b)]) == "left")
     }
+    /// macOS joins the words on both sides of a box and stretches their letters into it. That is no word in the box.
+    @Test func wordsBesideABoxAreFine() async throws {
+        var r = try page()
+        let b = try Finisher.finish(&r, [mark], Style(), info, page: 0), a = b[0].area, y = (Double(a.top) - 4) / Double(r.height), h = Double(a.height + 8) / Double(r.height)
+        for (up, k) in [(0.0, 1.0), (0.004, 0.8), (-0.004, 1.2)] {
+            let all = [Piece("for", CGRect(x: Double(a.left) / Double(r.width) - 0.05, y: y, width: 0.045, height: h), line: 0), Piece("of", CGRect(x: Double(a.right) / Double(r.width) + 0.005, y: y + up, width: 0.03, height: h * k), line: 0)]
+            #expect(await verdict(try file(r, words: all), [finished(r, b)]) == "fine")
+        }
+    }
     @Test func aPlaceForWordsIsFoundAgain() throws {
         let w = [Piece("Größe", CGRect(x: 0.2, y: 0.5, width: 0.1, height: 0.04), line: 0), Piece("株式会社😀", CGRect(x: 0.4, y: 0.5, width: 0.3, height: 0.04), line: 0), Piece("x", CGRect(x: 0.4, y: 0.7, width: 0.02, height: 0.04), line: 1)]
         let d = try file(try page(), words: w), back = try Audit.pdf(d)[0].words

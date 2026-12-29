@@ -155,6 +155,20 @@ public struct PageRead: Equatable, Sendable {
     public func find(_ word: String, page: Int, wholeWords: Bool = false) -> [Hit] {
         Finder.merged(Finder.find(word, in: layer, page: page, isSeen: false, wholeWords: wholeWords), Finder.find(word, in: seen, page: page, isSeen: true, wholeWords: wholeWords))
     }
+    /// The words from one place to another, as one drags over them. From the file when it has some there, else as they are seen.
+    public func span(from a: CGPoint, to b: CGPoint, page: Int) -> Hit? {
+        for all in [layer, seen] {
+            guard let i = Self.nearest(a, all, isStart: true), let j = Self.nearest(b, all, isStart: false) else { continue }
+            return Finder.hit(min(i, j)...max(i, j), all, page)
+        }
+        return nil
+    }
+    private static func nearest(_ p: CGPoint, _ all: [Piece], isStart: Bool) -> Int? {
+        func away(_ r: CGRect) -> Double { hypot(max(r.minX - p.x, 0, p.x - r.maxX), max(r.minY - p.y, 0, p.y - r.maxY) * (isStart ? 3 : 12)) }
+        guard let n = all.indices.min(by: { away(all[$0].place) < away(all[$1].place) }) else { return nil }
+        // One begins on a word, but may end beside one
+        return isStart && away(all[n].place) > 0.012 ? nil : n
+    }
     /// The words that lie in these places for the larger part, from the file and as seen.
     public func texts(in places: [CGRect]) -> [String] {
         func inside(_ all: [Piece]) -> String { Finder.join(all.filter { p in places.contains { r in let i = r.intersection(p.place); return !i.isNull && i.width * i.height > p.place.width * p.place.height * 0.5 } }) }

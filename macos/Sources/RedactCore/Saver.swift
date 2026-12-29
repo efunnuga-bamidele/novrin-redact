@@ -142,11 +142,15 @@ public enum Saver {
         report.url = url
         report.bytes = data.count
         report.unread = unread
-        let name = Finder.Flow([Piece(url.deletingPathExtension().lastPathComponent, .zero, line: 0)], isSeen: false)
-        report.inName = wanted.filter { !Finder.ranges(of: .init($0, isSeen: false), in: name, wholeWords: false).isEmpty }
+        report.inName = tells(url.deletingPathExtension().lastPathComponent, wanted)
         return report
     }
 
+    /// Which of the words can be read in the name of a file.
+    public static func tells(_ name: String, _ words: [String]) -> [String] {
+        let flow = Finder.Flow([Piece(name, .zero, line: 0)], isSeen: false)
+        return unique(words).filter { !Finder.ranges(of: .init($0, isSeen: false), in: flow, wholeWords: false).isEmpty }
+    }
     /// Without what is too short to mean anything, and each only once.
     static func unique(_ all: [String]) -> [String] {
         var seen: Set<[UInt16]> = [], out: [String] = []

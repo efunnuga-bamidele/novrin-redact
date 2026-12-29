@@ -119,4 +119,24 @@ import Testing
         second.forget(second.leftBehind()[0])
         #expect(!FileManager.default.fileExists(atPath: old.path))
     }
+
+    @Test func wordsArePickedAsOneDrags() throws {
+        var r = PageRead()
+        r.layer = [Piece("one", CGRect(x: 0.1, y: 0.1, width: 0.1, height: 0.02), line: 0), Piece("two", CGRect(x: 0.22, y: 0.1, width: 0.1, height: 0.02), line: 0), Piece("three", CGRect(x: 0.1, y: 0.14, width: 0.1, height: 0.02), line: 1)]
+        let h = try #require(r.span(from: CGPoint(x: 0.25, y: 0.11), to: CGPoint(x: 0.4, y: 0.15), page: 3))
+        #expect(h.text == "two three" && h.places.count == 2 && h.page == 3)
+        // Backwards is the same; beginning on nothing is nothing
+        #expect(r.span(from: CGPoint(x: 0.15, y: 0.15), to: CGPoint(x: 0.25, y: 0.11), page: 3) == h)
+        #expect(r.span(from: CGPoint(x: 0.7, y: 0.7), to: CGPoint(x: 0.25, y: 0.11), page: 3) == nil)
+        // Only what is seen counts when the file has no words there
+        r.seen = [Piece("scan", CGRect(x: 0.6, y: 0.6, width: 0.2, height: 0.2), line: 0)]
+        #expect(r.span(from: CGPoint(x: 0.7, y: 0.7), to: CGPoint(x: 0.7, y: 0.7), page: 0)?.text == "scan")
+    }
+    @Test func namesOfFilesAndCoveredPlaces() {
+        #expect(Saver.tells("Letter to Mr Ambervale", ["ambervale", "Quintus"]) == ["ambervale"])
+        #expect(Saver.tells("Letter", ["ambervale", "a"]).isEmpty)
+        let m = [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.1)]
+        #expect(Editor.covers(m, m) && Editor.covers(m, [CGRect(x: 0.15, y: 0.12, width: 0.1, height: 0.02)]))
+        #expect(!Editor.covers(m, [CGRect(x: 0.15, y: 0.12, width: 0.2, height: 0.02)]) && !Editor.covers([], m))
+    }
 }

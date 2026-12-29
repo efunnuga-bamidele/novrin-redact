@@ -150,6 +150,8 @@ public final class PagesClient: PageSource, @unchecked Sendable {
         running = r
         info = i
     }
+    /// The number of the process that is at work.
+    var process: pid_t? { lock.withLock { running?.process.processIdentifier } }
     deinit { _ = running?.end() }
     public func close() { lock.withLock { isClosed = true; _ = running?.end(); running = nil } }
 

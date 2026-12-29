@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- No document types on purpose: so this app never becomes the standard app for PDFs or pictures -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To open files and save the new ones on the Desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To open files and save the new ones in Documents.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To open files and save the new ones in Downloads.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>To open files and save the new ones on this disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>To open files and save the new ones on this server.</string>
+</dict>
+</plist>

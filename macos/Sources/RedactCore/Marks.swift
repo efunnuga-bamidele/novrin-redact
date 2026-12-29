@@ -70,5 +70,10 @@ public struct Editor: Sendable {
     public mutating func undo() { guard let u = undos.popLast() else { return }; redos.append(Step(title: u.title, state: state, key: nil)); state = u.state; revision += 1 }
     public mutating func redo() { guard let r = redos.popLast() else { return }; undos.append(Step(title: r.title, state: state, key: nil)); state = r.state; revision += 1 }
 
+    /// Whether these places are under marks already.
+    public func covers(_ page: Int, _ places: [CGRect]) -> Bool { Self.covers(marks(on: page).flatMap(\.places), places) }
+    public static func covers(_ all: [CGRect], _ places: [CGRect]) -> Bool {
+        places.allSatisfy { p in let q = Mark.fixed(p); return all.contains { $0.insetBy(dx: -0.002, dy: -0.002).contains(q) } }
+    }
     public func marks(on page: Int) -> [Mark] { state.marks.filter { $0.isOn(page) } }
 }

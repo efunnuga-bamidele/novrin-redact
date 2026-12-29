@@ -10,7 +10,13 @@ public enum Reader {
         r.recognitionLevel = .accurate
         r.usesLanguageCorrection = guesses
         r.automaticallyDetectsLanguage = true
-        do { try VNImageRequestHandler(cgImage: picture.cgImage).perform([r]) } catch { throw .refused("macOS could not read the text: \(error.localizedDescription)") }
+        // While macOS prepares its recognition for a new program, it can fail for a moment
+        for wait in [2.0, 5, 0] {
+            do { try VNImageRequestHandler(cgImage: picture.cgImage).perform([r]); break } catch {
+                guard wait > 0 else { throw .refused("macOS could not read the text: \(error.localizedDescription)") }
+                Thread.sleep(forTimeInterval: wait)
+            }
+        }
         let ink = Ink(picture)
         var out: [Piece] = []
         for (n, o) in (r.results ?? []).enumerated() {

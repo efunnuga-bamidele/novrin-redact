@@ -70,9 +70,13 @@ Two seconds after a change the app writes a small file into its own folder: wher
 
 A file up to 300 MB; 1,000 pages; a picture up to 120 million dots; a finished PDF page up to 70 million dots and 10,000 on a side (larger pages get fewer dots per inch); 5,000 marks; 20,000 words on a page. Drawing or reading one page may take 60 seconds and 6 GB. Reading a whole file pauses after 15 minutes and asks. What goes beyond is named.
 
+## The window
+
+One window for each file. **Mark** shows the page with see-through marks, **Result** shows it as it will be. On the right: finding, suggestions, and the list of marks. Marks can be put on every page, moved, pulled and deleted. A file can also be saved without any mark; then only what one does not see is left out. The app does not keep a list of opened files, and offers a name for the new file that has no removed word in it. It is not registered for any kind of file, so it never becomes the standard app.
+
 ## The second process
 
-The app starts itself again with `--pages`, sends it the file through a pipe, and gets back dots and words. No path is handed over and nothing is written to a disk. It ends itself when a job takes too long, when it uses too much memory, or when the app is gone.
+The app starts itself again with `--pages`, sends it the file through a pipe, and gets back dots and words. No path is handed over and nothing is written to a disk. It ends itself when a job takes too long, when it uses too much memory, or when the app is gone. A page at which it ended is not tried again; after five such pages the file is given up. Each window has two of them, so that looking at a page does not wait for reading.
 
 ## Parts
 
