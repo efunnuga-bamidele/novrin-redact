@@ -153,6 +153,11 @@ struct Notice: Identifiable {
         }
     }
 
+    /// Until all pages were read once, a crash means that the file is not opened again without asking.
+    func noteReading() {
+        desk.drafts?.begin(draft)
+        Task { await reading?.value; desk.drafts?.ended(draft) }
+    }
     /// Whether the marks are on the disk now.
     func keepNow() -> Bool {
         guard let drafts = desk.drafts, let o = opened else { return false }
@@ -437,6 +442,12 @@ struct Notice: Identifiable {
         while window?.attachedSheet != nil { try? await Task.sleep(for: .milliseconds(30)) }
         guard canSave else { return }
         notices.removeAll { $0.title == Self.notSaved }
+        // Also when the original was moved or has another name now
+        if FileManager.default.fileExists(atPath: url.path), let there = try? await apart({ Stamp(try Original.read(url)) }), there == o.stamp {
+            say(Self.notSaved, "That is the original, or a copy of it. Choose another name: the original is never changed.")
+            return
+        }
+        guard canSave else { return }
         stage = nil
         sheet = .saving
         let revision = editor.revision, terms = searched, all = reads, state = editor

@@ -73,7 +73,7 @@ public struct Editor: Sendable {
     /// Whether these places are under marks already.
     public func covers(_ page: Int, _ places: [CGRect]) -> Bool { Self.covers(marks(on: page).flatMap(\.places), places) }
     public static func covers(_ all: [CGRect], _ places: [CGRect]) -> Bool {
-        places.allSatisfy { p in let q = Mark.fixed(p); return all.contains { $0.insetBy(dx: -0.002, dy: -0.002).contains(q) } }
+        places.allSatisfy { p in let q = Mark.fixed(p); return all.contains { $0.insetBy(dx: -0.0002, dy: -0.0002).contains(q) } }
     }
     public func marks(on page: Int) -> [Mark] { state.marks.filter { $0.isOn(page) } }
 }

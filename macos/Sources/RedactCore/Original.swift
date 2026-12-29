@@ -77,8 +77,7 @@ public final class Original: PageSource, @unchecked Sendable {
             var pages: [FileInfo.Page] = []
             for n in 0..<d.pageCount {
                 guard let p = d.page(at: n), let (_, size) = Self.box(p) else { throw .damaged("Page \(n + 1) of this PDF cannot be read.") }
-                // The squares of a scan with 72 dots for each inch are up to 16 points large
-                pages.append(.init(width: size.width, height: size.height, rim: Self.hasPictures(p.pageRef) ? 18 : 4))
+                pages.append(.init(width: size.width, height: size.height, rim: Self.rim(p.pageRef, size)))
             }
             pdf = d
             image = nil
@@ -106,8 +105,8 @@ public final class Original: PageSource, @unchecked Sendable {
             let turn = p[kCGImagePropertyOrientation] as? Int ?? 1
             let side = kind == .jpeg ? Self.squares(data) : (32, 32)
             let squares = kind == .jpeg || kind == .heic ? FileInfo.Squares(width: turn >= 5 ? side.1 : side.0, height: turn >= 5 ? side.0 : side.1, fromRight: [2, 3, 6, 7].contains(turn), fromBottom: [3, 4, 7, 8].contains(turn)) : nil
-            // A PNG or TIFF can have been a JPEG before. HEIC guesses each square from the ones beside it, so traces go further.
-            pages.append(.init(width: Double(turn >= 5 ? h : w), height: Double(turn >= 5 ? w : h), squares: squares, rim: kind == .heic ? 40 : 18))
+            // Any picture can have been a smaller JPEG before, as in a screenshot
+            pages.append(.init(width: Double(turn >= 5 ? h : w), height: Double(turn >= 5 ? w : h), squares: squares, rim: 40))
         }
         pdf = nil
         image = s
@@ -134,35 +133,39 @@ public final class Original: PageSource, @unchecked Sendable {
         }
         return (32, 32)
     }
-    /// Whether anything on the page can be a scan. In doubt yes.
-    private static func hasPictures(_ page: CGPDFPage?) -> Bool {
-        guard let page, let d = page.dictionary else { return true }
-        final class Look { var found = false, left = 2_000 }
+    /// How many points beside a letter its traces can lie: 4 on a page without pictures, 18 to 30 with them, more the coarser they are. In doubt 30.
+    private static func rim(_ page: CGPDFPage?, _ size: CGSize) -> Double {
+        guard let page, let d = page.dictionary else { return 30 }
+        // The side of the coarsest picture, in dots; 0 when that cannot be known
+        final class Look { var coarsest = Int.max, left = 2_000 }
         let look = Look()
-        func resources(_ d: CGPDFDictionaryRef, _ deep: Int) {
+        func resources(_ d: CGPDFDictionaryRef) {
             var r: CGPDFDictionaryRef?, all: CGPDFDictionaryRef?
-            guard !look.found, CGPDFDictionaryGetDictionary(d, "Resources", &r), let r else { return }
-            guard deep < 8 else { look.found = true; return }
-            for kind in ["XObject", "Pattern"] where CGPDFDictionaryGetDictionary(r, kind, &all) {
-                var inside: [CGPDFDictionaryRef] = []
+            guard look.coarsest > 0, CGPDFDictionaryGetDictionary(d, "Resources", &r), let r else { return }
+            for kind in ["XObject", "Pattern", "ExtGState", "Font"] where CGPDFDictionaryGetDictionary(r, kind, &all) {
                 CGPDFDictionaryApplyBlock(all!, { _, o, _ in
                     look.left -= 1
-                    guard look.left > 0 else { look.found = true; return false }
-                    var s: CGPDFStreamRef?, name: UnsafePointer<CChar>?
-                    guard CGPDFObjectGetValue(o, .stream, &s), let s, let f = CGPDFStreamGetDictionary(s) else { return true }
-                    if CGPDFDictionaryGetName(f, "Subtype", &name), let name, strcmp(name, "Image") == 0 { look.found = true; return false }
-                    inside.append(f)
-                    return true
+                    guard look.left > 0 else { look.coarsest = 0; return false }
+                    var s: CGPDFStreamRef?, x: CGPDFDictionaryRef?, y: CGPDFDictionaryRef?, name: UnsafePointer<CChar>?, w: CGPDFInteger = 0, h: CGPDFInteger = 0
+                    if CGPDFObjectGetValue(o, .stream, &s), let s, let f = CGPDFStreamGetDictionary(s) {
+                        if CGPDFDictionaryGetName(f, "Subtype", &name), let name, strcmp(name, "Image") == 0, CGPDFDictionaryGetInteger(f, "Width", &w), CGPDFDictionaryGetInteger(f, "Height", &h) { look.coarsest = min(look.coarsest, max(1, w, h)) } else { look.coarsest = 0 }
+                    } else if CGPDFObjectGetValue(o, .dictionary, &x), let x {
+                        // A letter drawn with a picture, and a picture as a mask
+                        if kind == "Font", CGPDFDictionaryGetName(x, "Subtype", &name), let name, strcmp(name, "Type3") == 0 { look.coarsest = 0 }
+                        if kind == "ExtGState", CGPDFDictionaryGetDictionary(x, "SMask", &y) { look.coarsest = 0 }
+                    }
+                    return look.coarsest > 0
                 }, nil)
-                for f in inside { resources(f, deep + 1) }
             }
         }
         // Resources can come from the pages above, and notes can have pictures
         var node: CGPDFDictionaryRef? = d, up = 0
-        while let n = node, up < 30 { resources(n, 0); var p: CGPDFDictionaryRef?; node = CGPDFDictionaryGetDictionary(n, "Parent", &p) ? p : nil; up += 1 }
+        while let n = node, up < 30 { resources(n); var p: CGPDFDictionaryRef?; node = CGPDFDictionaryGetDictionary(n, "Parent", &p) ? p : nil; up += 1 }
         var notes: CGPDFArrayRef?
-        if CGPDFDictionaryGetArray(d, "Annots", &notes), let notes, CGPDFArrayGetCount(notes) > 0 { return true }
-        return look.found || isInline(page)
+        if node != nil || isInline(page) || (CGPDFDictionaryGetArray(d, "Annots", &notes) && notes.map { CGPDFArrayGetCount($0) > 0 } == true) { return 30 }
+        guard look.coarsest < Int.max else { return 4 }
+        guard look.coarsest > 0 else { return 30 }
+        return min(30, max(18, 26 * max(size.width, size.height) / Double(look.coarsest)))
     }
     /// A picture can also stand in the middle of the drawing orders.
     private static func isInline(_ page: CGPDFPage) -> Bool {

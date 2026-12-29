@@ -31,7 +31,7 @@ They come before every feature.
 |---|---|
 | Draw | PDF: 150, 200 or 300 dots per inch, only what lies in the visible frame of the page, turned as it is shown. Filled-in fields, stamps and drawn notes are drawn as they look. Comment windows and note symbols are left out. Layers that are switched off are not drawn. Pictures: every dot of the original, upright, sRGB, on white |
 | Areas | A mark is rounded outwards to whole dots and grows by 2 more, because drawing mixes neighbouring dots. In JPEG pictures it grows to the edge of the squares these are made of (8 to 32 dots, read from the file) and 2 dots further, because colour is smeared a little when it is unpacked. HEIC: 32 dots |
-| Rim | Scans in a PDF, HEIC, and a PNG or TIFF that was a JPEG once have faint traces of a letter some dots beside it. In a rim around each area (PDF 4 points, with pictures or notes on the page 18; pictures 18 dots, HEIC 40) dots that are nearly the colour of the paper become the colour of the paper. That colour is taken from outside the rim and never from what is under a mark. Where most of the rim is not paper, as in a photo of a street, nothing is changed |
+| Rim | Scans in a PDF, HEIC, and pictures that were a JPEG once have faint traces of a letter some dots beside it. In a rim around each area (PDF 4 points; with pictures on the page 18 to 30, more the coarser they are; pictures 40 dots) dots that are nearly the colour of the paper become the colour of the paper. That colour is taken from outside the rim and never from what is under a mark. Where most of the rim is not paper, as in a photo of a street or on a patterned card, nothing is changed |
 | Overwrite | The area becomes black or white (white with a thin grey line, so that one sees something is missing) |
 | Words on it | On request, for example "removed", when the box is large enough |
 | Pack | JPEG without any extra parts, or PNG. After overwriting, never before |
@@ -39,7 +39,13 @@ They come before every feature.
 
 What stays visible to anyone: how large a box is. **The length of a box can hint at a short name.** The app says so; making the box larger helps.
 
-**Where the rim ends its work:** real writing inside the rim stays, and in a scan or HEIC its dots can still carry a trace of what stood right beside it, a few steps of 256. Nobody can read that. Somebody who has the same scan without the box, dot for dot, could test a guess with it. A mark with some room around the word prevents it.
+**Where the rim ends its work.** The removed dots themselves are always gone. But a packed picture (JPEG, HEIC, JPEG 2000) remembers a little of a letter in the dots around it, and some of that can stay:
+
+- in real writing or a pattern that reaches into the rim (there a few dots can differ strongly, because some count as paper and others do not),
+- anywhere in a HEIC picture and in a JPEG 2000 scan, because these guess each part from the ones before it: mostly a few steps of 256, up to about 35 at the edges of other writing,
+- in scans coarser than about 50 dots per inch, and in pictures that were enlarged more than three times.
+
+This is not writing one could see or sharpen. It matters only to somebody who has the very same picture without the box, dot for dot, except for the removed word: they could test a guess. With a photo or a real scan nobody has that, since no two are alike. With a page made by a computer it is possible. JPEG pictures and ordinary scans with room around the mark leave nothing (tested).
 
 ## Finding
 

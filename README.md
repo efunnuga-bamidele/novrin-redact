@@ -16,7 +16,8 @@ A black box drawn over a name in most apps only covers it: the name is still in 
 - **Look at each page before you give the file away.** Suggestions and reading by machine miss things. Whether everything private was marked, only you can tell.
 - **What is left can still tell who is meant**: a job, a place, a date.
 - **The length of a box can hint at a short name.** Draw it larger.
-- **Leave a little room around a word in a scan.** Scans hold faint traces of a letter some dots beside it. The app cleans them away, but not inside other writing that touches the box.
+- **Leave a little room around a word in a scan or photo.** Such pictures keep faint traces of a letter in the dots around it. The app cleans them away on plain paper, but not inside other writing or a pattern, and not everywhere in HEIC pictures. They cannot be read; but somebody with exactly the same picture without the box could test a guess with them.
+- Very pale things close beside a box, such as light grey lines, can vanish with the traces. Look at the result.
 - In a JPEG the box grows a little, up to the next square the picture is made of.
 - **The original still holds everything.** Do not send that one.
 - In a PDF every page becomes a picture, also those without marks. That is what makes it safe, but words are a little less sharp and long files get larger. Words that are searchable were read by machine from the finished picture and can have mistakes.
@@ -31,7 +32,7 @@ When a check fails, no file is made. Only if the disk itself does not keep what 
 
 ## Your files are safe
 
-- The original is only read. The app refuses to save onto it.
+- The original is only read. The app refuses to save onto it or a copy of it.
 - Files are unpacked in a separate process, which is ended when it hangs or grows too large. Nothing in a file is run.
 - Marks survive a crash. The app then keeps where the file is, what it looked like (a checksum) and the places you marked. Also the words you put on the boxes, but no words of your paper and no copy of it. This is deleted when you close the window.
 - Replacing a file puts the old one in the Trash.

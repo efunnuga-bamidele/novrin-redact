@@ -153,6 +153,14 @@ import RedactCore
         m.choosePlace = { _ in papers.pdf }
         await m.save()
         say("the original cannot be overwritten", m.notices.contains { $0.title == RedactModel.notSaved } && (try? Data(contentsOf: papers.pdf)) == before)
+        // Also not when it has another name now
+        let moved = out.appendingPathComponent("Moved.pdf")
+        try! before.write(to: moved)
+        m.notices = []
+        m.choosePlace = { _ in moved }
+        await m.save()
+        say("nor under another name", m.notices.contains { $0.title == RedactModel.notSaved } && (try? Data(contentsOf: moved)) == before)
+        try! FileManager.default.removeItem(at: moved)
         m.notices = []
         let new = out.appendingPathComponent("New.pdf")
         m.choosePlace = { _ in new }

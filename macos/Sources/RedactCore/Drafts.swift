@@ -51,6 +51,9 @@ public final class Drafts: @unchecked Sendable {
     public func remove(_ id: UUID) { unlink(place(id).path) }
     /// Notes that the file of these marks is being opened. True when that was noted before and never ended: then the app stopped while doing it.
     public func begin(_ f: Found) -> Bool { let u = note(f); if access(u.path, F_OK) == 0 { return true }; FileManager.default.createFile(atPath: u.path, contents: nil); return false }
+    /// The same for marks that are kept here now, while their file is still being read.
+    public func begin(_ id: UUID) { FileManager.default.createFile(atPath: note(Found(url: place(id), draft: nil)).path, contents: nil) }
+    public func ended(_ id: UUID) { ended(Found(url: place(id), draft: nil)) }
     public func ended(_ f: Found) { unlink(note(f).path) }
     private func note(_ f: Found) -> URL { f.url.deletingLastPathComponent().appendingPathComponent("." + f.url.deletingPathExtension().lastPathComponent + ".tried") }
     public func forget(_ f: Found) { ended(f); unlink(f.url.path); tidy(f.url.deletingLastPathComponent()) }

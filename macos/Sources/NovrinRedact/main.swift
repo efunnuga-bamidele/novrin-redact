@@ -199,7 +199,7 @@ import UniformTypeIdentifiers
             }
             m.restore(d)
             // The old ones go when the new ones are safe
-            if m.keepNow() { desk.drafts?.forget(f) }
+            if m.keepNow() { m.noteReading(); desk.drafts?.forget(f) }
             m.say("Marks brought back", "The app did not close properly last time. These are your marks on “\(name)” as they were then. Nothing was removed from any file yet.")
         } catch { ask("The marks for “\(name)” are waiting", "The app did not close properly last time. The file cannot be opened: \(Trouble.text(error))") }
     }

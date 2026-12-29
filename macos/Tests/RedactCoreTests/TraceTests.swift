@@ -67,6 +67,26 @@ import UniformTypeIdentifiers
         for out in [150.0, 200, 300] { try areAlike(dpi: out) { scan(paper(.jpeg, w, h, $0, ink, quality: 0.5), w, h, dpi: dpi) } }
     }
 
+    @Test(arguments: Ink.allCases) func coarseScan(ink: Ink) throws { try areAlike(dpi: 200) { scan(paper(.jpeg, 413, 290, $0, ink, quality: 0.5), 413, 290, dpi: 50) } }
+    /// As in a screenshot of a photo.
+    @Test(arguments: [1.5, 2, 3]) func enlarged(by k: Double) throws {
+        try areAlike { s in
+            let small = Pack.open(paper(.jpeg, 800, 540, s, .red))!
+            return try! Pack.png(Raster(width: Int(800 * k), height: Int(540 * k)) { $0.draw(small.cgImage, in: CGRect(x: 0, y: 0, width: 800 * k, height: 540 * k)) })
+        }
+    }
+    /// A picture can hide in many places of a PDF. Then the rim must be wide.
+    @Test func picturesAreFoundWhereverTheyAre() throws {
+        func rim(_ content: String, _ resources: String) throws -> Double { try Original(Raw(content, resources: resources).data).info.pages[0].rim }
+        #expect(try rim("0 0 m 9 9 l S", "") == 4)
+        #expect(try rim("q 9 0 0 9 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID a EI Q", "") == 30)
+        #expect(try rim("0 0 m", "/Font<</T<</Type/Font/Subtype/Type3>>>>") == 30)
+        #expect(try rim("0 0 m", "/ExtGState<</G<</SMask<</S/Alpha>>>>>>") == 30)
+        #expect(try rim("0 0 m", "/ExtGState<</G<</ca 0.5/SMask/None>>>>") == 4)
+        let w = 1_700, h = 2_200
+        #expect(try Original(scan(paper(.jpeg, w, h, "", .black), w, h, dpi: 200)).info.pages[0].rim == 18)
+    }
+
     @Test func squaresOfAJpegAreRead() {
         func head(_ parts: [UInt8]) -> Data { Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 1, 0xFF, 0xC0, 0, UInt8(8 + parts.count * 3), 8, 0, 9, 0, 9, UInt8(parts.count)] + parts.enumerated().flatMap { [UInt8($0 + 1), $1, 0] } + [0xFF, 0xDA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }
         #expect(Original.squares(head([0x22, 0x11, 0x11])) == (16, 16))
