@@ -94,7 +94,7 @@ enum Audit {
         try end()
         let start = c.at
         try c.want("xref\n0 \(next)\n0000000000 65535 f \n")
-        for n in 1..<next { guard let p = places[n] else { throw Stop() }; try c.want(String(format: "%010d 00000 n \n", p)) }
+        for n in 1..<next { guard let p = places[n] else { throw Stop() }; try c.want(String(format: "%010ld 00000 n \n", p)) }
         try c.want("trailer\n<</Size \(next)/Root 1 0 R>>\nstartxref\n\(start)\n%%EOF\n")
         guard c.at == c.d.count else { throw Stop() }
         return out

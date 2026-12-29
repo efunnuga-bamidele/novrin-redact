@@ -537,6 +537,7 @@ private struct DoneView: View {
                 }
             }
             if report.left.count > 4 { warning("\(report.left.count - 4) more removed words can still be read elsewhere.") }
+            if report.isCut { warning("More words were removed than the app looks for elsewhere. It looked for 500 of them.") }
             if !report.inName.isEmpty { warning("The name of the new file has a removed word in it: “\(short(report.inName[0]))”.") }
             if !report.unread.isEmpty { warning("The text inside page \(report.unread.prefix(6).map { "\($0 + 1)" }.joined(separator: ", ")) of the original could not be read. It is not in the new file, but it could not be looked for either.") }
             Text("This was checked").font(.system(size: 13, weight: .semibold))

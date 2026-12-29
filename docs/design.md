@@ -30,14 +30,16 @@ They come before every feature.
 | Step | How |
 |---|---|
 | Draw | PDF: 150, 200 or 300 dots per inch, only what lies in the visible frame of the page, turned as it is shown. Filled-in fields, stamps and drawn notes are drawn as they look. Comment windows and note symbols are left out. Layers that are switched off are not drawn. Pictures: every dot of the original, upright, sRGB, on white |
-| Areas | A mark is rounded outwards to whole dots and grows by 2 more, because drawing mixes neighbouring dots. In JPEG and HEIC pictures it grows to the edge of the small squares (8 or 16 dots) these are made of: inside such a square, everything leaves faint traces everywhere |
-| Rim | PDF: scans inside have the same faint traces. In a rim of 4 points around each area, dots that are nearly the colour of the paper become the colour of the paper. Real writing next to a mark is far darker and stays |
+| Areas | A mark is rounded outwards to whole dots and grows by 2 more, because drawing mixes neighbouring dots. In JPEG pictures it grows to the edge of the squares these are made of (8 to 32 dots, read from the file) and 2 dots further, because colour is smeared a little when it is unpacked. HEIC: 32 dots |
+| Rim | Scans in a PDF, HEIC, and a PNG or TIFF that was a JPEG once have faint traces of a letter some dots beside it. In a rim around each area (PDF 4 points, with pictures or notes on the page 18; pictures 18 dots, HEIC 40) dots that are nearly the colour of the paper become the colour of the paper. That colour is taken from outside the rim and never from what is under a mark. Where most of the rim is not paper, as in a photo of a street, nothing is changed |
 | Overwrite | The area becomes black or white (white with a thin grey line, so that one sees something is missing) |
 | Words on it | On request, for example "removed", when the box is large enough |
 | Pack | JPEG without any extra parts, or PNG. After overwriting, never before |
 | Read | On request: Apple's text recognition, without its guessing of likely words. A word that touches an area is left out |
 
 What stays visible to anyone: how large a box is. **The length of a box can hint at a short name.** The app says so; making the box larger helps.
+
+**Where the rim ends its work:** real writing inside the rim stays, and in a scan or HEIC its dots can still carry a trace of what stood right beside it, a few steps of 256. Nobody can read that. Somebody who has the same scan without the box, dot for dot, could test a guess with it. A mark with some room around the word prevents it.
 
 ## Finding
 
@@ -58,13 +60,13 @@ On the file as it is on the disk:
 3. Each page looks like the finished one that was made, and the marked areas hold only the box.
 4. No searchable word lies in a marked area.
 5. Text recognition reads every page again. In a marked area it may find nothing that was removed.
-6. Removed words are looked for in the rest of the file. A find is not a failure (the user may want it) but is said clearly: "‘Meier’ can still be read on page 3". Also when the file's name holds one.
+6. Removed words are looked for in the rest of the file: what was searched, short marked texts as a whole, and every single marked word that has a capital letter or at least five digits. Not those of one or two letters, and at most 500; beyond that the app says so. A find is not a failure (the user may want it) but is said clearly: "‘Meier’ can still be read on page 3". Also when the file's name holds one.
 
 Not checked, and said: whether everything private was marked; whether what is left tells who is meant.
 
 ## Marks that survive a crash
 
-Two seconds after a change the app writes a small file into its own folder: where the original is, its SHA-256, and the marks as places. **No words, no picture, no copy of the document.** The words written on boxes are in it. After a crash the original is opened again and the marks are back. When the original has changed or is gone, the app says so. The file is deleted when the window closes.
+Two seconds after a change the app writes a small file into its own folder: where the original is, its SHA-256, and the marks as places. **No words, no picture, no copy of the document.** The words written on boxes are in it. After a crash the original is opened again and the marks are back. When the original has changed or is gone, the app says so. When the app stopped while opening it, it is not opened again without asking. The file is deleted when the window closes.
 
 ## Limits
 

@@ -70,4 +70,19 @@ import Testing
         p.waitUntilExit()
         #expect(p.terminationStatus == 2)
     }
+    /// The window closes at once, also while a page takes long.
+    @Test func closingDoesNotWaitForAPage() async throws {
+        var shapes = "/G gs "
+        for i in 0..<60_000 { shapes += "0.\(i % 9) 0.5 0.2 rg 0 0 m 612 \(i % 792) l 300 792 l 0 \(i % 700) 612 5 90 90 c f " }
+        let d = Data("%PDF-1.7\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</ExtGState<</G<</ca 0.01/BM/Luminosity>>>>>>>>\nendobj\n4 0 obj\n<</Length \(shapes.utf8.count)>>stream\n\(shapes)\nendstream\nendobj\ntrailer\n<</Size 5/Root 1 0 R>>\n%%EOF\n".utf8)
+        let c = try PagesClient(d, program: Self.program), p = try #require(c.process)
+        let page = Task { try await apart { try c.draw(0, width: 2_009, height: 2_600) } }
+        try await Task.sleep(for: .seconds(1))
+        #expect(kill(p, 0) == 0)
+        // The page takes until the limit of a minute; ending a process takes no time, however busy the Mac is
+        let start = ContinuousClock.now
+        c.close()
+        #expect(ContinuousClock.now - start < .seconds(30))
+        await #expect(throws: CancellationError.self) { _ = try await page.value }
+    }
 }

@@ -105,7 +105,6 @@ struct Notice: Identifiable {
         if let i = info, !Options.formats(i).contains(options.format) { options.format = Options.formats(i)[0] }
         savedRevision = -1
         side = .marks
-        keepSafe(after: 0)
         look()
     }
 
@@ -151,6 +150,15 @@ struct Notice: Identifiable {
             do { try drafts.save(Draft(original: o.url, stamp: o.stamp, state: editor.state, options: options), draft); safe = revision } catch {
                 say("Marks are not kept safe", "\(Trouble.text(error)) If the app stops, your marks are lost. Saving still works.")
             }
+        }
+    }
+
+    /// Whether the marks are on the disk now.
+    func keepNow() -> Bool {
+        guard let drafts = desk.drafts, let o = opened else { return false }
+        do { try drafts.save(Draft(original: o.url, stamp: o.stamp, state: editor.state, options: options), draft); safe = editor.revision; return true } catch {
+            say("Marks are not kept safe", "\(Trouble.text(error)) If the app stops, your marks are lost. Saving still works.")
+            return false
         }
     }
 

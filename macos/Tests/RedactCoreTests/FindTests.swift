@@ -114,6 +114,10 @@ import Testing
         try Data().write(to: old.appendingPathComponent("lock"))
         let found = second.leftBehind()
         #expect(found.count == 1 && found[0].draft == d && found[0].draft?.original.lastPathComponent == "Letter.pdf")
+        // A file at which the app stopped is known at the next start
+        #expect(!second.begin(found[0]) && second.begin(found[0]))
+        second.ended(found[0])
+        #expect(!second.begin(found[0]))
         try Data("{}".utf8).write(to: place)
         #expect(second.leftBehind().first.map { $0.draft == nil } == true)
         second.forget(second.leftBehind()[0])
@@ -135,6 +139,7 @@ import Testing
     @Test func namesOfFilesAndCoveredPlaces() {
         #expect(Saver.tells("Letter to Mr Ambervale", ["ambervale", "Quintus"]) == ["ambervale"])
         #expect(Saver.tells("Letter", ["ambervale", "a"]).isEmpty)
+        #expect(Saver.telling(["Mr Quintus and the 4111 1111", "20417 山田太郎"]) == ["Quintus", "20417", "山田太郎"])
         let m = [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.1)]
         #expect(Editor.covers(m, m) && Editor.covers(m, [CGRect(x: 0.15, y: 0.12, width: 0.1, height: 0.02)]))
         #expect(!Editor.covers(m, [CGRect(x: 0.15, y: 0.12, width: 0.2, height: 0.02)]) && !Editor.covers([], m))

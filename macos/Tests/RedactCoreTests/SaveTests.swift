@@ -190,4 +190,24 @@ import UniformTypeIdentifiers
         _ = await t.result
         #expect(f.names.isEmpty)
     }
+
+    @Test func removedWordsThatStayElsewhereAreNamed() async throws {
+        let f = Folder(), d = Raw("BT /F1 14 Tf 72 700 Td (Quintus Ambervale, 12 Holloway Lane, and more) Tj ET BT /F1 14 Tf 72 500 Td (Dear Mr Ambervale and more) Tj ET").data, t = try Original(d).text(0)
+        func box(_ n: Int) -> Mark { Mark(page: 0, places: [t.prefix(n).map(\.place).reduce(t[0].place) { $0.union($1) }.insetBy(dx: -0.004, dy: -0.002)], origin: .box) }
+        // The full name is gone, the surname alone still stands there; the same for a whole line in one box
+        for n in [2, 7] { #expect(try await save(d, [box(n)], f, "\(n).pdf").0.left.map(\.text) == ["Ambervale"]) }
+    }
+    @Test func stopIsHeardWhilePagesAreRead() async throws {
+        struct Blank: PageSource { let info = FileInfo(kind: .pdf, pages: Array(repeating: .init(width: 612, height: 792), count: 500)); func draw(_ p: Int, width: Int, height: Int) throws -> Raster { try Raster(width: width, height: height) }; func text(_ p: Int) throws -> [Piece] { [] } }
+        final class Count: @unchecked Sendable { private let l = NSLock(); private var n = 0; func up() { l.withLock { n += 1 } }; var now: Int { l.withLock { n } } }
+        let f = Folder(), c = Count()
+        let job = SaveJob(source: Blank(), marks: [Mark(page: 0, isOnEveryPage: true, places: [CGRect(x: 0.1, y: 0.1, width: 0.1, height: 0.1)], origin: .box)], style: Style(), options: Options(isSearchable: false)) { _ in c.up(); withUnsafeCurrentTask { $0?.cancel() }; return PageRead() }
+        let t = Task { try await Saver.save(job, to: f.file("x.pdf"), original: nil, trash: f.trash) }
+        await #expect(throws: CancellationError.self) { try await t.value }
+        #expect(c.now == 1 && f.names.isEmpty)
+    }
+    @Test func tinyPicturesCanBeSaved() async throws {
+        let f = Folder()
+        for (w, h) in [(1, 1), (2, 2), (40, 2), (2, 40), (6, 6)] { #expect(try await save(photo(.png, [], width: w, height: h), [], f, "\(w)-\(h).png", Options(format: .png)).0.pages == 1) }
+    }
 }

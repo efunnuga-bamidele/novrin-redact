@@ -14,6 +14,8 @@ public struct Report: Equatable, Sendable {
     public var inName: [String] = []
     /// Pages of the original whose own text could not be read, so words from it could not be looked for.
     public var unread: [Int] = []
+    /// There were more removed words than are looked for.
+    public var isCut = false
 }
 
 public struct SaveJob: Sendable {
@@ -90,6 +92,7 @@ public enum Saver {
         // What is under the marks, to look for it later
         var removed: [Int: [String]] = [:], phrases: [String] = job.searched, unread: [Int] = []
         for p in 0..<count {
+            try Task.checkCancellation()
             let here = job.marks.filter { $0.isOn(p) && !$0.places.isEmpty }
             guard !here.isEmpty else { continue }
             let r = try await job.read(p)
@@ -101,7 +104,7 @@ public enum Saver {
                 phrases += t.filter { m.origin != .box || $0.split(whereSeparator: \.isWhitespace).count <= 4 }
             }
         }
-        let wanted = unique(phrases)
+        let wanted = unique(phrases), all = unique(phrases + removed.sorted { $0.key < $1.key }.flatMap { telling($0.value) }, most: .max), sought = Array(all.prefix(500))
         let label = Set(job.style.label.split(whereSeparator: \.isWhitespace).map { Finder.fold(String($0), isSeen: true) })
         if let w = wanted.first(where: { p in let f = p.split(whereSeparator: \.isWhitespace).map { Finder.fold(String($0), isSeen: true) }; return !f.isEmpty && f.allSatisfy(label.contains) }) {
             throw Trouble.refused("The words on the boxes would tell what was removed: “\(w)”. Choose other words.")
@@ -134,7 +137,7 @@ public enum Saver {
         // Read back from the disk, and only from there
         let data: Data
         do { data = try Data(contentsOf: partial, options: .uncached) } catch { throw Trouble.refused("The new file could not be opened again: \(error.localizedDescription)") }
-        var report = try await Checker.check(data, job.options, made, removed: removed, wanted: wanted, job.style, progress: progress)
+        var report = try await Checker.check(data, job.options, made, removed: removed, wanted: sought, job.style, progress: progress)
         try Task.checkCancellation()
         chmod(partial.path, 0o644)
         try Disk.settle(partial, at: url, trash: trash)
@@ -142,17 +145,22 @@ public enum Saver {
         report.url = url
         report.bytes = data.count
         report.unread = unread
-        report.inName = tells(url.deletingPathExtension().lastPathComponent, wanted)
+        report.isCut = all.count > sought.count
+        report.inName = tells(url.deletingPathExtension().lastPathComponent, sought)
         return report
     }
 
+    /// The single words of what was removed that can tell something: names and numbers, not "and" or "the", and not a group of four digits out of a card number, which is found in everything.
+    static func telling(_ texts: [String]) -> [String] {
+        texts.flatMap { $0.split(whereSeparator: \.isWhitespace) }.map(String.init).filter { w in w.count >= 3 && (w.contains { $0.isUppercase || ($0.isLetter && !$0.isCased) } || w.count(where: \.isNumber) >= 5) }
+    }
     /// Which of the words can be read in the name of a file.
     public static func tells(_ name: String, _ words: [String]) -> [String] {
         let flow = Finder.Flow([Piece(name, .zero, line: 0)], isSeen: false)
         return unique(words).filter { !Finder.ranges(of: .init($0, isSeen: false), in: flow, wholeWords: false).isEmpty }
     }
     /// Without what is too short to mean anything, and each only once.
-    static func unique(_ all: [String]) -> [String] {
+    static func unique(_ all: [String], most: Int = 500) -> [String] {
         var seen: Set<[UInt16]> = [], out: [String] = []
         for t in all {
             let s = t.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)), f = Finder.fold(s)
@@ -160,7 +168,7 @@ public enum Saver {
             guard f.count >= (isIdeographic ? 2 : 3), f.count <= 200, seen.insert(f).inserted else { continue }
             out.append(s)
             // A file with thousands of marks must not take hours to look through
-            if out.count == 500 { break }
+            if out.count == most { break }
         }
         return out
     }

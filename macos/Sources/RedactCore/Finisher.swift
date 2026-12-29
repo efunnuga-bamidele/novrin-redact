@@ -17,13 +17,14 @@ public enum Finisher {
                 // Drawing mixes a dot with those beside it
                 a.left -= 2; a.top -= 2; a.right += 2; a.bottom += 2
                 if let s = info.pages[page].squares, Int(info.pages[page].width) == width {
-                    func snap(_ lo: inout Int, _ hi: inout Int, _ all: Int, _ fromEnd: Bool) {
-                        let shift = fromEnd ? all % s.side : 0
-                        lo = Int((Double(lo - shift) / Double(s.side)).rounded(.down)) * s.side + shift
-                        hi = Int((Double(hi - shift) / Double(s.side)).rounded(.up)) * s.side + shift
+                    func snap(_ lo: inout Int, _ hi: inout Int, _ all: Int, _ side: Int, _ fromEnd: Bool) {
+                        let shift = fromEnd ? all % side : 0
+                        // Colour is smeared a little over the edge of a square when it is unpacked
+                        lo = Int((Double(lo - shift) / Double(side)).rounded(.down)) * side + shift - 2
+                        hi = Int((Double(hi - shift) / Double(side)).rounded(.up)) * side + shift + 2
                     }
-                    snap(&a.left, &a.right, width, s.fromRight)
-                    snap(&a.top, &a.bottom, height, s.fromBottom)
+                    snap(&a.left, &a.right, width, s.width, s.fromRight)
+                    snap(&a.top, &a.bottom, height, s.height, s.fromBottom)
                 }
                 a = Area(left: max(0, a.left), top: max(0, a.top), right: min(width, a.right), bottom: min(height, a.bottom))
                 if !a.isEmpty { all.append(a) }
@@ -34,36 +35,49 @@ public enum Finisher {
         return out
     }
 
-    /// Draws a page anew without what is marked. `rim` is for pages of a PDF, which can have scans in them.
+    /// Draws a page anew without what is marked.
     public static func finish(_ r: inout Raster, _ marks: [Mark], _ style: Style, _ info: FileInfo, page: Int) throws(Trouble) -> [Box] {
-        let all = boxes(marks, info, page: page, width: r.width, height: r.height)
-        if info.kind == .pdf {
-            let rim = max(2, Int((4 * Double(r.width) / info.pages[page].width).rounded(.up)))
-            for b in all { clean(&r, around: b.area, rim) }
-        }
+        let all = boxes(marks, info, page: page, width: r.width, height: r.height), p = info.pages[page]
+        let rim = max(2, Int((p.rim * Double(r.width) / p.width).rounded(.up)))
+        for b in all { clean(&r, around: b.area, rim, not: all) }
         try paint(&r, all, style)
         return all
     }
 
-    /// In a scan, faint traces of a letter lie up to a square of eight dots beside it. Around a box, what is nearly the colour of the paper becomes the colour of the paper.
-    static func clean(_ r: inout Raster, around a: Area, _ rim: Int) {
-        let o = a.grown(rim, in: r), w = r.width
+    /// In a scan or a photo of a paper, faint traces of a letter lie some dots beside it. Around a box, what is nearly the colour of the paper becomes the colour of the paper.
+    /// Which colour that is must not depend on the traces or on what is under any mark: it is taken from further out.
+    static func clean(_ r: inout Raster, around a: Area, _ rim: Int, not all: [Box]) {
+        let o = a.grown(rim, in: r), far = a.grown(rim * 2, in: r), w = r.width
+        let others = all.map(\.area).filter { $0.left < far.right && $0.right > far.left && $0.top < far.bottom && $0.bottom > far.top }
         r.dots.withUnsafeMutableBytes { p in
-            var counts = [[Int]](repeating: [Int](repeating: 0, count: 256), count: 3), n = 0
-            func each(_ body: (Int) -> Void) {
-                for y in o.top..<o.bottom {
-                    var x = o.left
-                    while x < o.right {
-                        if y >= a.top, y < a.bottom, x == a.left { x = a.right; continue }
+            func each(_ z: Area, _ hole: Area, _ body: (Int) -> Void) {
+                for y in z.top..<z.bottom {
+                    let row = others.filter { y >= $0.top && y < $0.bottom } + (y >= hole.top && y < hole.bottom ? [hole] : [])
+                    var x = z.left
+                    while x < z.right {
+                        if let b = row.first(where: { x >= $0.left && x < $0.right }) { x = b.right; continue }
                         body((y * w + x) * 4)
                         x += 1
                     }
                 }
             }
-            each { i in for c in 0..<3 { counts[c][Int(p[i + c])] += 1 }; n += 1 }
+            func middle(_ z: Area, _ hole: Area, _ isMeant: (Int) -> Bool) -> ([Int], Int) {
+                var counts = [[Int]](repeating: [Int](repeating: 0, count: 256), count: 3), n = 0
+                each(z, hole) { i in guard isMeant(i) else { return }; for c in 0..<3 { counts[c][Int(p[i + c])] += 1 }; n += 1 }
+                return (counts.map { c in var s = 0; return c.firstIndex { s += $0; return s * 2 >= n } ?? 255 }, n)
+            }
+            func isNear(_ i: Int, _ c: [Int], _ d: Int) -> Bool { abs(Int(p[i]) - c[0]) <= d && abs(Int(p[i + 1]) - c[1]) <= d && abs(Int(p[i + 2]) - c[2]) <= d }
+            let (near, n) = middle(o, a) { _ in true }
             guard n > 0 else { return }
-            let paper = counts.map { c in var s = 0; return c.firstIndex { s += $0; return s * 2 >= n } ?? 255 }
-            each { i in if (0..<3).allSatisfy({ abs(Int(p[i + $0]) - paper[$0]) <= 40 }) { for c in 0..<3 { p[i + c] = UInt8(paper[c]) } } }
+            let (out, m) = middle(far, o) { isNear($0, near, 24) }, paper = m >= 16 ? out : near
+            var alike = 0
+            each(o, a) { if isNear($0, paper, 52) { alike += 1 } }
+            // In a photo of something else there is no paper
+            guard alike * 5 >= n * 2 else { return }
+            // Right beside the box the soft edge of a letter is darker than that
+            let close = Area(left: max(o.left, a.left - (rim + 2) / 3), top: max(o.top, a.top - (rim + 2) / 3), right: min(o.right, a.right + (rim + 2) / 3), bottom: min(o.bottom, a.bottom + (rim + 2) / 3)), soft = 90
+            each(close, a) { i in if isNear(i, paper, soft) { for c in 0..<3 { p[i + c] = UInt8(paper[c]) } } }
+            each(o, a) { i in if isNear(i, paper, 52) { for c in 0..<3 { p[i + c] = UInt8(paper[c]) } } }
         }
     }
 

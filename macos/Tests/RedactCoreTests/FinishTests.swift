@@ -21,10 +21,11 @@ import Testing
     }
     @Test func jpegSquaresGoAsAWhole() {
         for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
-            let i = FileInfo(kind: .jpeg, pages: [.init(width: 101, height: 83, squares: .init(side: 8, fromRight: right, fromBottom: bottom))])
+            let i = FileInfo(kind: .jpeg, pages: [.init(width: 101, height: 83, squares: .init(width: 8, height: 8, fromRight: right, fromBottom: bottom))])
             let a = Finisher.boxes([mark(0.3, 0.3, 0.1, 0.1)], i, page: 0, width: 101, height: 83)[0].area
-            #expect((right ? 101 - a.left : a.left) % 8 == 0 && (right ? 101 - a.right : a.right) % 8 == 0)
-            #expect((bottom ? 83 - a.top : a.top) % 8 == 0 && (bottom ? 83 - a.bottom : a.bottom) % 8 == 0)
+            // Whole squares, and two dots more, because colour is smeared a little over the edge
+            #expect((right ? 101 - a.left - 2 : a.left + 2) % 8 == 0 && (right ? 101 - a.right + 2 : a.right - 2) % 8 == 0)
+            #expect((bottom ? 83 - a.top - 2 : a.top + 2) % 8 == 0 && (bottom ? 83 - a.bottom + 2 : a.bottom - 2) % 8 == 0)
             #expect(a.left <= 28 && a.right >= 43 && a.top <= 22 && a.bottom >= 35)
         }
     }
@@ -56,5 +57,18 @@ import Testing
         #expect(Finisher.boxes([m], i, page: 1, width: 400, height: 100).count == 1)
         m.isOnEveryPage = false
         #expect(Finisher.boxes([m], i, page: 1, width: 400, height: 100).isEmpty)
+    }
+    /// The colour around one mark must not depend on what is under the next one.
+    @Test func whatIsUnderANeighbourDoesNotShow() throws {
+        let i = FileInfo(kind: .pdf, pages: [.init(width: 100, height: 100, rim: 18)])
+        func page(_ grey: Double) throws -> Raster {
+            var r = try Raster(width: 100, height: 100) { c in
+                c.setFillColor(CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+                c.setFillColor(CGColor(gray: grey, alpha: 1)); c.fill(CGRect(x: 50, y: 0, width: 50, height: 100))
+            }
+            _ = try Finisher.finish(&r, [mark(0.3, 0.4, 0.1, 0.1), mark(0.48, 0, 0.52, 1)], Style(), i, page: 0)
+            return r
+        }
+        #expect(try page(0.9) == page(0.2))
     }
 }

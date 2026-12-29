@@ -49,7 +49,11 @@ public final class Drafts: @unchecked Sendable {
         guard rename(new.path, place(id).path) == 0 else { let why = Disk.reason(); unlink(new.path); throw .refused(why) }
     }
     public func remove(_ id: UUID) { unlink(place(id).path) }
-    public func forget(_ f: Found) { unlink(f.url.path); tidy(f.url.deletingLastPathComponent()) }
+    /// Notes that the file of these marks is being opened. True when that was noted before and never ended: then the app stopped while doing it.
+    public func begin(_ f: Found) -> Bool { let u = note(f); if access(u.path, F_OK) == 0 { return true }; FileManager.default.createFile(atPath: u.path, contents: nil); return false }
+    public func ended(_ f: Found) { unlink(note(f).path) }
+    private func note(_ f: Found) -> URL { f.url.deletingLastPathComponent().appendingPathComponent("." + f.url.deletingPathExtension().lastPathComponent + ".tried") }
+    public func forget(_ f: Found) { ended(f); unlink(f.url.path); tidy(f.url.deletingLastPathComponent()) }
     /// Nothing is open any more.
     public func end() { tidy(mine) }
     private func tidy(_ folder: URL) {

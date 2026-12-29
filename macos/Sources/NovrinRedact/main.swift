@@ -116,6 +116,8 @@ import UniformTypeIdentifiers
         guard let w = windows.first(where: { $0.window === e.window }), w.window.attachedSheet == nil, !(w.window.firstResponder is NSText),
               e.modifierFlags.intersection([.command, .control, .option]).isEmpty, w.model.opened != nil else { return false }
         let m = w.model
+        // Not while a box is being drawn: it would land on another page
+        if NSEvent.pressedMouseButtons != 0, SelfTestOrSnapshot.isOff { return true }
         switch e.keyCode {
         case 51, 117: guard m.picked != nil else { return false }; Command.delete.run(m); return true
         case 53: if m.sheetView.sheet.giveUp() { return true }; guard m.picked != nil else { return false }; m.picked = nil; return true
@@ -175,15 +177,20 @@ import UniformTypeIdentifiers
                 m.say("Marks from last time cannot be read", "The app did not close properly, and what it had kept is damaged. Your papers were not touched.", actions: [.init(title: "Throw Away") { [desk] in desk!.drafts?.forget(f) }])
                 continue
             }
-            await bringBack(f, d)
+            await bringBack(f, d, asks: true)
         }
     }
-    private func bringBack(_ f: Drafts.Found, _ d: Draft) async {
+    private func bringBack(_ f: Drafts.Found, _ d: Draft, asks: Bool = false) async {
         let w = windows.last(where: { $0.model.isUntouched }) ?? newWindow(shown: SelfTestOrSnapshot.isOff), m = w.model, file = d.original, name = file.lastPathComponent
         func ask(_ title: String, _ why: String) {
             m.say(title, why, actions: [.init(title: "Try Again") { [weak self, weak m] in m?.notices.removeAll { $0.title == title }; Task { await self?.bringBack(f, d) } },
                                         .init(title: "Throw Away") { [weak self, weak m] in m?.notices.removeAll { $0.title == title }; self?.desk.drafts?.forget(f) }])
         }
+        if desk.drafts?.begin(f) == true, asks {
+            ask("The marks for “\(name)” are waiting", "The app stopped while it was opening this file. It is not opened again by itself.")
+            return
+        }
+        defer { desk.drafts?.ended(f) }
         do {
             try await m.open(file)
             guard m.opened?.stamp == d.stamp else {
@@ -191,7 +198,8 @@ import UniformTypeIdentifiers
                 return
             }
             m.restore(d)
-            desk.drafts?.forget(f)
+            // The old ones go when the new ones are safe
+            if m.keepNow() { desk.drafts?.forget(f) }
             m.say("Marks brought back", "The app did not close properly last time. These are your marks on “\(name)” as they were then. Nothing was removed from any file yet.")
         } catch { ask("The marks for “\(name)” are waiting", "The app did not close properly last time. The file cannot be opened: \(Trouble.text(error))") }
     }
@@ -202,6 +210,8 @@ import UniformTypeIdentifiers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !windows.isEmpty else { return .terminateNow }
         guard !isQuitting else { return .terminateCancel }
+        // Nothing to ask: then logging out is not held up
+        if windows.allSatisfy({ !$0.model.isUnsaved && $0.model.sheet != .saving }) { for w in windows { w.shut() }; return .terminateNow }
         isQuitting = true
         Task {
             // Only when every window said yes is anything given up

@@ -21,9 +21,11 @@ public struct FileInfo: Codable, Equatable, Sendable {
         public var width, height: Double
         /// JPEG and HEIC are made of small squares. They are counted from the left and the top, or from the other side in a turned photo.
         public var squares: Squares?
-        public init(width: Double, height: Double, squares: Squares? = nil) { self.width = width; self.height = height; self.squares = squares }
+        /// How far around a mark faint traces of it can lie, in the same measure as the width.
+        public var rim: Double
+        public init(width: Double, height: Double, squares: Squares? = nil, rim: Double = 4) { self.width = width; self.height = height; self.squares = squares; self.rim = rim }
     }
-    public struct Squares: Codable, Equatable, Sendable { public var side: Int, fromRight, fromBottom: Bool }
+    public struct Squares: Codable, Equatable, Sendable { public var width, height: Int, fromRight, fromBottom: Bool }
     public var kind: Kind
     public var pages: [Page]
     /// What the file holds besides what one sees, in words for the user.
@@ -75,7 +77,8 @@ public final class Original: PageSource, @unchecked Sendable {
             var pages: [FileInfo.Page] = []
             for n in 0..<d.pageCount {
                 guard let p = d.page(at: n), let (_, size) = Self.box(p) else { throw .damaged("Page \(n + 1) of this PDF cannot be read.") }
-                pages.append(.init(width: size.width, height: size.height))
+                // The squares of a scan with 72 dots for each inch are up to 16 points large
+                pages.append(.init(width: size.width, height: size.height, rim: Self.hasPictures(p.pageRef) ? 18 : 4))
             }
             pdf = d
             image = nil
@@ -101,12 +104,75 @@ public final class Original: PageSource, @unchecked Sendable {
                   let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0 else { throw .damaged("The picture in it cannot be read.") }
             guard w <= 100_000, h <= 100_000, w * h <= Limits.pictureDots else { throw .refused("The picture is too large: \(w) × \(h) dots. The most is \(Limits.pictureDots / 1_000_000) million.") }
             let turn = p[kCGImagePropertyOrientation] as? Int ?? 1
-            let squares = kind == .jpeg || kind == .heic ? FileInfo.Squares(side: max(w, h) >= 1_600 ? 16 : 8, fromRight: [2, 3, 6, 7].contains(turn), fromBottom: [3, 4, 7, 8].contains(turn)) : nil
-            pages.append(.init(width: Double(turn >= 5 ? h : w), height: Double(turn >= 5 ? w : h), squares: squares))
+            let side = kind == .jpeg ? Self.squares(data) : (32, 32)
+            let squares = kind == .jpeg || kind == .heic ? FileInfo.Squares(width: turn >= 5 ? side.1 : side.0, height: turn >= 5 ? side.0 : side.1, fromRight: [2, 3, 6, 7].contains(turn), fromBottom: [3, 4, 7, 8].contains(turn)) : nil
+            // A PNG or TIFF can have been a JPEG before. HEIC guesses each square from the ones beside it, so traces go further.
+            pages.append(.init(width: Double(turn >= 5 ? h : w), height: Double(turn >= 5 ? w : h), squares: squares, rim: kind == .heic ? 40 : 18))
         }
         pdf = nil
         image = s
         info = FileInfo(kind: kind, pages: pages, hidden: Hidden.picture(s, kind))
+    }
+
+    /// How large the squares are that a JPEG is made of. Colour is mostly stored more coarsely than brightness, and then they are larger than 8.
+    static func squares(_ d: Data) -> (Int, Int) {
+        var i = d.startIndex + 2
+        while i + 9 < d.endIndex, d[i] == 0xFF {
+            let m = d[i + 1]
+            if m == 0xFF { i += 1; continue }
+            if m == 0x01 || (0xD0...0xD8).contains(m) { i += 2; continue }
+            let n = Int(d[i + 2]) << 8 | Int(d[i + 3])
+            if (0xC0...0xCF).contains(m), ![0xC4, 0xC8, 0xCC].contains(m) {
+                let parts = Int(d[i + 9])
+                guard parts > 1, i + 10 + parts * 3 <= d.endIndex else { return parts == 1 ? (8, 8) : (32, 32) }
+                let all = (0..<parts).map { d[i + 11 + $0 * 3] }
+                let ws = all.map { Int($0 >> 4) }, hs = all.map { Int($0 & 15) }, w = ws.max()!, h = hs.max()!
+                return (ws + hs).allSatisfy((1...4).contains) ? (w * 8, h * 8) : (32, 32)
+            }
+            if m == 0xDA || n < 2 { break }
+            i += 2 + n
+        }
+        return (32, 32)
+    }
+    /// Whether anything on the page can be a scan. In doubt yes.
+    private static func hasPictures(_ page: CGPDFPage?) -> Bool {
+        guard let page, let d = page.dictionary else { return true }
+        final class Look { var found = false, left = 2_000 }
+        let look = Look()
+        func resources(_ d: CGPDFDictionaryRef, _ deep: Int) {
+            var r: CGPDFDictionaryRef?, all: CGPDFDictionaryRef?
+            guard !look.found, CGPDFDictionaryGetDictionary(d, "Resources", &r), let r else { return }
+            guard deep < 8 else { look.found = true; return }
+            for kind in ["XObject", "Pattern"] where CGPDFDictionaryGetDictionary(r, kind, &all) {
+                var inside: [CGPDFDictionaryRef] = []
+                CGPDFDictionaryApplyBlock(all!, { _, o, _ in
+                    look.left -= 1
+                    guard look.left > 0 else { look.found = true; return false }
+                    var s: CGPDFStreamRef?, name: UnsafePointer<CChar>?
+                    guard CGPDFObjectGetValue(o, .stream, &s), let s, let f = CGPDFStreamGetDictionary(s) else { return true }
+                    if CGPDFDictionaryGetName(f, "Subtype", &name), let name, strcmp(name, "Image") == 0 { look.found = true; return false }
+                    inside.append(f)
+                    return true
+                }, nil)
+                for f in inside { resources(f, deep + 1) }
+            }
+        }
+        // Resources can come from the pages above, and notes can have pictures
+        var node: CGPDFDictionaryRef? = d, up = 0
+        while let n = node, up < 30 { resources(n, 0); var p: CGPDFDictionaryRef?; node = CGPDFDictionaryGetDictionary(n, "Parent", &p) ? p : nil; up += 1 }
+        var notes: CGPDFArrayRef?
+        if CGPDFDictionaryGetArray(d, "Annots", &notes), let notes, CGPDFArrayGetCount(notes) > 0 { return true }
+        return look.found || isInline(page)
+    }
+    /// A picture can also stand in the middle of the drawing orders.
+    private static func isInline(_ page: CGPDFPage) -> Bool {
+        final class Seen { var yes = false }
+        let seen = Seen(), table = CGPDFOperatorTableCreate()!, content = CGPDFContentStreamCreateWithPage(page)
+        CGPDFOperatorTableSetCallback(table, "EI") { _, p in Unmanaged<Seen>.fromOpaque(p!).takeUnretainedValue().yes = true }
+        let s = CGPDFScannerCreate(content, table, Unmanaged.passUnretained(seen).toOpaque())
+        let ok = CGPDFScannerScan(s)
+        CGPDFScannerRelease(s); CGPDFContentStreamRelease(content); CGPDFOperatorTableRelease(table)
+        return seen.yes || !ok
     }
 
     /// The visible frame, and its size as it is shown.

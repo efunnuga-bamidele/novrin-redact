@@ -50,7 +50,7 @@ final class PDFWriter {
         try object(2, "<</Type/Pages/Kids[\(pages.map { "\($0) 0 R" }.joined(separator: " "))]/Count \(pages.count)>>")
         let start = at, count = places.count + 1
         var s = "xref\n0 \(count)\n0000000000 65535 f \n"
-        for n in 1..<count { s += String(format: "%010d 00000 n \n", places[n]!) }
+        for n in 1..<count { s += String(format: "%010ld 00000 n \n", places[n]!) }
         s += "trailer\n<</Size \(count)/Root 1 0 R>>\nstartxref\n\(start)\n%%EOF\n"
         try put(Data(s.utf8))
     }

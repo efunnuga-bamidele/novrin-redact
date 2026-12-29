@@ -6,6 +6,8 @@ import Vision
 public enum Reader {
     /// `guesses`: whether likely words may be put in for what is hard to read. Good for finding, wrong for what is written into the new file.
     public static func words(_ picture: Raster, guesses: Bool) throws(Trouble) -> [Piece] {
+        // Nobody can read this, and macOS refuses it
+        guard min(picture.width, picture.height) >= 5 else { return [] }
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
         r.usesLanguageCorrection = guesses
@@ -13,7 +15,7 @@ public enum Reader {
         // While macOS prepares its recognition for a new program, it can fail for a moment
         for wait in [2.0, 5, 0] {
             do { try VNImageRequestHandler(cgImage: picture.cgImage).perform([r]); break } catch {
-                guard wait > 0 else { throw .refused("macOS could not read the text: \(error.localizedDescription)") }
+                guard wait > 0 else { throw .refused("the text reading of macOS is not ready or failed.") }
                 Thread.sleep(forTimeInterval: wait)
             }
         }

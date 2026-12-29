@@ -16,6 +16,8 @@ A black box drawn over a name in most apps only covers it: the name is still in 
 - **Look at each page before you give the file away.** Suggestions and reading by machine miss things. Whether everything private was marked, only you can tell.
 - **What is left can still tell who is meant**: a job, a place, a date.
 - **The length of a box can hint at a short name.** Draw it larger.
+- **Leave a little room around a word in a scan.** Scans hold faint traces of a letter some dots beside it. The app cleans them away, but not inside other writing that touches the box.
+- In a JPEG the box grows a little, up to the next square the picture is made of.
 - **The original still holds everything.** Do not send that one.
 - In a PDF every page becomes a picture, also those without marks. That is what makes it safe, but words are a little less sharp and long files get larger. Words that are searchable were read by machine from the finished picture and can have mistakes.
 
@@ -23,16 +25,17 @@ A black box drawn over a name in most apps only covers it: the name is still in 
 
 - Every byte of the new file is accounted for: pictures of the pages, and the words one can still see. No notes, forms, attachments, scripts, links, bookmarks, layers, title, author or earlier versions. In pictures no place, camera, date, preview or depth.
 - The marked places hold only the box. No searchable word lies in them, and text recognition finds no removed word there.
-- Whether a removed word can still be read somewhere else, or stands in the file's name. Then it tells you where.
+- Whether a removed name or number can still be read somewhere else, or stands in the file's name. Then it tells you where. It does not look for words of one or two letters, nor for single small words or short numbers out of a longer marked text, and it can misread.
 
-When a check fails, no file is made.
+When a check fails, no file is made. Only if the disk itself does not keep what was checked can a file be there; then the app says not to use it.
 
 ## Your files are safe
 
 - The original is only read. The app refuses to save onto it.
 - Files are unpacked in a separate process, which is ended when it hangs or grows too large. Nothing in a file is run.
-- Marks survive a crash. The app then keeps where the file is, what it looked like (a checksum) and the places you marked. No words of your paper and no copy of it. This is deleted when you close the window.
+- Marks survive a crash. The app then keeps where the file is, what it looked like (a checksum) and the places you marked. Also the words you put on the boxes, but no words of your paper and no copy of it. This is deleted when you close the window.
 - Replacing a file puts the old one in the Trash.
+- If the Mac fails while saving, a hidden file ending in `.novrin-partial` can stay beside the new one. It holds only finished pages, and you can delete it.
 
 All rules are in [docs/design.md](docs/design.md).
 
